@@ -720,6 +720,25 @@ body[data-mode="night"] .col-body .show-night {
   outline-offset: 2px;
 }
 
+.fs-btn {
+  position: fixed;
+  right: 56px;
+  bottom: 22px;
+  z-index: 2;
+  color: var(--quiet);
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+.fs-btn:hover,
+.fs-btn:focus-visible { color: var(--ink); }
+
+.fs-btn:focus-visible {
+  outline: 1px solid var(--muted);
+  outline-offset: 2px;
+}
+
 @media (max-width: 1100px) {
   html, body { overflow: auto; }
   .safe {
@@ -733,4 +752,5 @@ body[data-mode="night"] .col-body .show-night {
   .vitals { margin-top: 28px; }
   .trend { margin-top: 32px; }
   .mock-switch { left: 22px; }
+  .fs-btn { right: 22px; }
 }

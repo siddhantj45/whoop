@@ -398,6 +398,27 @@ refresh().catch(err => {
   bodyEl.innerHTML = `<div class="hero"><p class="say">${esc(err.message)}</p></div>`
 })
 
+const fsBtn = document.getElementById('fs-btn')
+
+function fullscreenOn() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+}
+
+function updateFullscreenButton() {
+  fsBtn.textContent = fullscreenOn() ? 'Exit' : 'Full screen'
+}
+
+fsBtn.addEventListener('click', () => {
+  const root = document.documentElement
+  const pending = !fullscreenOn()
+    ? (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)
+    : (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)
+  if (pending && typeof pending.catch === 'function') pending.catch(() => {})
+})
+
+document.addEventListener('fullscreenchange', updateFullscreenButton)
+document.addEventListener('webkitfullscreenchange', updateFullscreenButton)
+
 clockTimer = setInterval(() => {
   if (!payload) return
   const text = hourMinNow(payload.timezone).text
