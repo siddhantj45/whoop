@@ -5,6 +5,7 @@ dotenv.config()
 const express = require('express')
 const db = require('./config/db')
 const whoopRouter = require('./routers/whoop')
+const { getData: getRoomData } = require('./controllers/room')
 
 const app = express()
 
@@ -16,6 +17,7 @@ app.use((req, res, next) => {
 })
 app.use(express.json())
 
+app.get('/new/data', getRoomData)
 app.get('/new', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'mock.html'))
 })
@@ -33,6 +35,10 @@ app.get('/style.css', (req, res) => {
 })
 app.get('/mock.css', (req, res) => {
   res.sendFile(path.join(publicDir, 'mock.css'))
+})
+app.get('/room.js', (req, res) => {
+  res.type('application/javascript')
+  res.sendFile(path.join(publicDir, 'room.js'))
 })
 
 app.use('/whoop', whoopRouter)

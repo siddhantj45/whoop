@@ -213,6 +213,13 @@ body[data-mode="night"] .col-body .show-night {
   color: var(--green);
 }
 
+.dial-value.warn, .dial-num.warn { stroke: var(--amber); color: var(--amber); }
+.dial-value.low, .dial-num.low { stroke: var(--red); color: var(--red); }
+.dial-num.warn { color: var(--amber); }
+.dial-num.low { color: var(--red); }
+.dial-value.warn { stroke: var(--amber); }
+.dial-value.low { stroke: var(--red); }
+
 .dial-name,
 .strain-name,
 .bed-name {
