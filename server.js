@@ -15,6 +15,11 @@ app.use((req, res, next) => {
   next()
 })
 app.use(express.json())
+
+app.get('/new', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'mock.html'))
+})
+
 app.use(express.static(path.join(__dirname, 'public')))
 
 // Vercel serves public/ from the CDN and ignores express.static. These routes
