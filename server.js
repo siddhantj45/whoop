@@ -31,6 +31,9 @@ app.get('/', (req, res) => {
 app.get('/style.css', (req, res) => {
   res.sendFile(path.join(publicDir, 'style.css'))
 })
+app.get('/mock.css', (req, res) => {
+  res.sendFile(path.join(publicDir, 'mock.css'))
+})
 
 app.use('/whoop', whoopRouter)
 
