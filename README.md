@@ -62,7 +62,7 @@ Open `http://localhost:3333/whoop/connect` to authorize WHOOP, then visit `http:
 | `GET` | `/whoop/connect` | Redirects to WHOOP OAuth authorization |
 | `GET` | `/whoop/callback` | OAuth callback — exchanges code for tokens |
 | `GET` | `/whoop/status` | Returns connection status and token expiry |
-| `GET` | `/whoop/dashboard/data` | All today's data in one response |
+| `GET` | `/whoop/dashboard/data` | All today's data in one response. Optional `since` is an ISO UTC lower bound (defaults to 24 hours ago). |
 | `GET` | `/whoop/profile` | Basic profile (name only, no email) |
 | `GET` | `/whoop/recovery` | Recovery scores |
 | `GET` | `/whoop/sleep` | Sleep records |
@@ -70,6 +70,35 @@ Open `http://localhost:3333/whoop/connect` to authorize WHOOP, then visit `http:
 | `GET` | `/whoop/cycles` | Cycle strain data |
 | `GET` | `/whoop/body` | Body measurements |
 | `POST` | `/whoop/webhook` | WHOOP webhook receiver |
+
+### Workout objects
+
+`workouts` on `GET /whoop/dashboard/data` stays newest-first. Existing fields are unchanged (`date` is the start time). Each item also includes:
+
+| Field | Type | WHOOP source |
+|-------|------|----------------|
+| `end` | ISO UTC string | `end` |
+| `durationMin` | number | `end` minus `start`, in minutes |
+| `timezoneOffset` | string | `timezone_offset` (`+hh:mm`, `-hh:mm`, or `Z`) |
+| `scoreState` | string | `score_state` (`SCORED`, `PENDING_SCORE`, or `UNSCORABLE`) |
+| `zoneMinutes` | object or `null` | `score.zone_durations` (`zone_zero_milli`–`zone_five_milli`) converted to minutes as `zone0`–`zone5`. `null` unless `scoreState` is `SCORED`. |
+
+```json
+{
+  "date": "2022-04-24T02:25:44.774Z",
+  "sport": "running",
+  "strain": 8.2463,
+  "avgHr": 123,
+  "maxHr": 146,
+  "kj": 1569.34033203125,
+  "distanceM": 1772.77035916,
+  "end": "2022-04-24T10:25:44.774Z",
+  "durationMin": 480,
+  "timezoneOffset": "-05:00",
+  "scoreState": "SCORED",
+  "zoneMinutes": { "zone0": 5, "zone1": 10, "zone2": 15, "zone3": 15, "zone4": 10, "zone5": 5 }
+}
+```
 
 ## Deploying to Vercel
 
