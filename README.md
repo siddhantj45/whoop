@@ -38,14 +38,17 @@ Register at [developer.whoop.com](https://developer.whoop.com) and set your redi
 
 ### 3. Configure environment variables
 
-Create a `.env` file:
+Create a `.env` file (never commit it; `.env` is gitignored):
 
 ```env
 WHOOP_CLIENT_ID=your_client_id
 WHOOP_CLIENT_SECRET=your_client_secret
 WHOOP_REDIRECT_URI=http://localhost:3333/whoop/callback
 DATABASE_URL=your_postgres_connection_string
+DASHBOARD_API_KEY=choose_a_long_random_key
 ```
+
+`DASHBOARD_API_KEY` is the dashboard password. Protected routes fail closed with HTTP 503 if it is unset. Rotating it signs everyone out.
 
 ### 4. Run locally
 
@@ -53,7 +56,34 @@ DATABASE_URL=your_postgres_connection_string
 npm run dev
 ```
 
-Open `http://localhost:3333/whoop/connect` to authorize WHOOP, then visit `http://localhost:3333` for the dashboard.
+Open `http://localhost:3333/login`, enter `DASHBOARD_API_KEY`, then visit `http://localhost:3333/whoop/connect` to authorize WHOOP. The dashboard is at `http://localhost:3333`.
+
+## Authentication
+
+Two ways to authenticate:
+
+- Browser session. `POST /login` with form field `key`. On success the response sets cookie `wsess` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, 90 days). The value is an expiry timestamp plus an HMAC-SHA256 of that timestamp, keyed with `DASHBOARD_API_KEY`. `GET /logout` clears it.
+- API key. `Authorization: Bearer <DASHBOARD_API_KEY>`. The comparison is constant-time.
+
+HTML pages `/` and `/new` redirect to `/login` when the cookie is missing. API routes return `401` JSON. `GET /login` is the password form (styled with `/style.css`).
+
+| Method | Path | Auth |
+|--------|------|------|
+| `GET` | `/`, `/new` | Session cookie or bearer, else redirect to `/login` |
+| `GET` | `/login` | Public |
+| `POST` | `/login` | Public; checks the key |
+| `GET` | `/logout` | Public; clears the session cookie |
+| `GET` | `/new/data` | Session cookie or bearer, else `401` |
+| `GET` | `/whoop/dashboard/data`, `/whoop/profile`, `/whoop/recovery`, `/whoop/cycles`, `/whoop/sleep`, `/whoop/workouts`, `/whoop/body`, `/whoop/status`, `/whoop/auth-url`, `/whoop/connect` | Session cookie or bearer, else `401` |
+| `GET` | `/whoop/callback` | Public. `GET /whoop/connect` and `GET /whoop/auth-url` store the OAuth `state` in a short-lived `HttpOnly` `Secure` `SameSite=Lax` cookie. The callback rejects a missing or mismatched `state` before it writes a token. |
+| `POST` | `/whoop/webhook` | WHOOP HMAC signature only (no dashboard key) |
+| `GET` | `/style.css`, `/mock.css`, `/room.js` | Public static files |
+
+Call the data API from a script:
+
+```bash
+curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.app/whoop/dashboard/data?since=..."
+```
 
 ## API endpoints
 
@@ -104,6 +134,6 @@ Open `http://localhost:3333/whoop/connect` to authorize WHOOP, then visit `http:
 
 1. Push to GitHub
 2. Import the repo in [Vercel](https://vercel.com)
-3. Add environment variables: `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, `WHOOP_REDIRECT_URI`, `DATABASE_URL`
+3. Add environment variables for both Production and Preview: `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, `WHOOP_REDIRECT_URI`, `DATABASE_URL`, and `DASHBOARD_API_KEY`. Do not commit the key.
 4. Deploy, then update your WHOOP app's redirect URI to `https://<your-vercel-url>/whoop/callback`
-5. Visit `https://<your-vercel-url>/whoop/connect` to authorize
+5. Open `https://<your-vercel-url>/login`, then visit `https://<your-vercel-url>/whoop/connect` to authorize

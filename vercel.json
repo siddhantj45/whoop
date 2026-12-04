@@ -1,10 +1,7 @@
 {
   "functions": {
     "server.js": {
-      "includeFiles": "{node_modules/**,public/**,controllers/**,routers/**,models/**,utils/**,config/**}"
+      "includeFiles": "{node_modules/**,public/**,views/**,middleware/**,controllers/**,routers/**,models/**,utils/**,config/**}"
     }
-  },
-  "rewrites": [
-    { "source": "/new", "destination": "/mock.html" }
-  ]
+  }
 }
