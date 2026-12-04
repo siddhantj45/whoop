@@ -108,7 +108,7 @@ All routes are prefixed with **`/whoop`**.
   "latest": { "date", "score", "hrv", "rhr", "spo2" },
   "recoveries": [{ "date", "score", "hrv", "rhr", "spo2" }],
   "sleeps": [{ "date", "durationHours", "performance", "efficiency", "rem", "deepSleep", "light", "respiratoryRate" }],
-  "workouts": [{ "date", "sport", "strain", "avgHr", "maxHr", "kj", "distanceM" }],
+  "workouts": [{ "date", "sport", "strain", "avgHr", "maxHr", "kj", "distanceM", "end", "durationMin", "timezoneOffset", "scoreState", "zoneMinutes" }],
   "cycles": [{ "date", "strain", "avgHr", "kj" }]
 }
 ```
@@ -116,6 +116,7 @@ All routes are prefixed with **`/whoop`**.
 - `latest` is the last recovery record for today (used to drive the ring UI)
 - `sleeps` filters out naps (`nap: false`)
 - `body` comes from `GET /v2/user/measurement/body`
+- `workouts` stay newest-first (`workouts[0]` is the latest start). `date` is the start time. Added fields come from the v2 workout record: `end`, `durationMin` (`end` minus `start`, in minutes), `timezoneOffset`, `scoreState`, and `zoneMinutes` (`zone0`–`zone5`, minutes). `zoneMinutes` is `null` unless `scoreState` is `SCORED`.
 
 ---
 

@@ -25,6 +25,53 @@ function selectLatestRecovery(recoveries) {
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0] || null
 }
 
+function durationMinutes(start, end) {
+  if (start == null || end == null || start === '' || end === '') return null
+  const ms = new Date(end) - new Date(start)
+  if (!Number.isFinite(ms)) return null
+  return ms / 60000
+}
+
+// Heart-rate zones are only present once WHOOP has scored the workout.
+function zoneMinutes(score, scoreState) {
+  const zones = score?.zone_durations
+  if (scoreState !== 'SCORED' || !zones) return null
+  return {
+    zone0: (zones.zone_zero_milli || 0) / 60000,
+    zone1: (zones.zone_one_milli || 0) / 60000,
+    zone2: (zones.zone_two_milli || 0) / 60000,
+    zone3: (zones.zone_three_milli || 0) / 60000,
+    zone4: (zones.zone_four_milli || 0) / 60000,
+    zone5: (zones.zone_five_milli || 0) / 60000
+  }
+}
+
+function mapWorkout(w) {
+  return {
+    date: w.start,
+    sport: w.sport_name,
+    strain: w.score?.strain,
+    avgHr: w.score?.average_heart_rate,
+    maxHr: w.score?.max_heart_rate,
+    kj: w.score?.kilojoule,
+    distanceM: w.score?.distance_meter,
+    end: w.end,
+    durationMin: durationMinutes(w.start, w.end),
+    timezoneOffset: w.timezone_offset,
+    scoreState: w.score_state,
+    zoneMinutes: zoneMinutes(w.score, w.score_state)
+  }
+}
+
+// getWorkoutCollection is newest-first. Sort here so a later page cannot
+// put an older session in workouts[0].
+function mapWorkouts(workouts) {
+  return workouts
+    .slice()
+    .sort((a, b) => new Date(b.start) - new Date(a.start))
+    .map(mapWorkout)
+}
+
 exports.getData = async (req, res) => {
   // todayStart from client (local midnight ISO); fallback to 24h ago
   const todayStart = req.query.since || new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
@@ -74,15 +121,7 @@ exports.getData = async (req, res) => {
           respiratoryRate: s.score?.respiratory_rate
         }
       }),
-      workouts: workouts.map(w => ({
-        date: w.start,
-        sport: w.sport_name,
-        strain: w.score?.strain,
-        avgHr: w.score?.average_heart_rate,
-        maxHr: w.score?.max_heart_rate,
-        kj: w.score?.kilojoule,
-        distanceM: w.score?.distance_meter
-      })),
+      workouts: mapWorkouts(workouts),
       cycles: cycles.map(c => ({
         date: c.start,
         strain: c.score?.strain,
@@ -94,3 +133,6 @@ exports.getData = async (req, res) => {
     res.status(500).json({ error: err.message })
   }
 }
+
+exports.mapWorkout = mapWorkout
+exports.mapWorkouts = mapWorkouts
