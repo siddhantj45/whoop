@@ -56,6 +56,8 @@ Whoop/
 | `WHOOP_CLIENT_SECRET` | Yes      | WHOOP OAuth client secret (also used to verify webhook signatures) |
 | `WHOOP_REDIRECT_URI`  | Yes      | Must match the redirect URI registered in the WHOOP developer portal |
 | `PORT`                | No       | HTTP port (default **3333**) |
+| `ROUTINE_WEBHOOK_URL` | To forward workouts | Private downstream URL for `workout.updated`. If unset, those events return 503 and nothing is forwarded. |
+| `ROUTINE_WEBHOOK_SECRET` | To forward workouts | HMAC key for `X-Hub-Signature-256` on the downstream POST. Placeholder only — never commit a real value. If unset, those events return 503 and nothing is forwarded. |
 
 ---
 
@@ -108,7 +110,7 @@ All routes are prefixed with **`/whoop`**.
   "latest": { "date", "score", "hrv", "rhr", "spo2" },
   "recoveries": [{ "date", "score", "hrv", "rhr", "spo2" }],
   "sleeps": [{ "date", "durationHours", "performance", "efficiency", "rem", "deepSleep", "light", "respiratoryRate" }],
-  "workouts": [{ "date", "sport", "strain", "avgHr", "maxHr", "kj", "distanceM", "end", "durationMin", "timezoneOffset", "scoreState", "zoneMinutes" }],
+  "workouts": [{ "id", "date", "sport", "strain", "avgHr", "maxHr", "kj", "distanceM", "end", "durationMin", "timezoneOffset", "scoreState", "zoneMinutes" }],
   "cycles": [{ "date", "strain", "avgHr", "kj" }]
 }
 ```
@@ -116,7 +118,7 @@ All routes are prefixed with **`/whoop`**.
 - `latest` is the last recovery record for today (used to drive the ring UI)
 - `sleeps` filters out naps (`nap: false`)
 - `body` comes from `GET /v2/user/measurement/body`
-- `workouts` stay newest-first (`workouts[0]` is the latest start). `date` is the start time. Added fields come from the v2 workout record: `end`, `durationMin` (`end` minus `start`, in minutes), `timezoneOffset`, `scoreState`, and `zoneMinutes` (`zone0`–`zone5`, minutes). `zoneMinutes` is `null` unless `scoreState` is `SCORED`.
+- `workouts` stay newest-first (`workouts[0]` is the latest start). `date` is the start time. `id` is the WHOOP workout UUID (`w.id`) so a forwarded webhook can be matched to `GET /whoop/dashboard/data` (that route still requires `Authorization: Bearer <DASHBOARD_API_KEY>`). Added fields come from the v2 workout record: `end`, `durationMin` (`end` minus `start`, in minutes), `timezoneOffset`, `scoreState`, and `zoneMinutes` (`zone0`–`zone5`, minutes). `zoneMinutes` is `null` unless `scoreState` is `SCORED`.
 
 ---
 
@@ -145,7 +147,9 @@ Fetches `/whoop/dashboard/data` on load and refreshes every **5 minutes**.
 
 ## Webhook (`controllers/webhook.js`)
 
-Validates WHOOP webhook signature using HMAC-SHA256 against `WHOOP_CLIENT_SECRET`. Logs the event type and ID, then acknowledges with `200`. No data is stored.
+Validates the WHOOP v2 webhook signature: base64 HMAC-SHA256 of `X-WHOOP-Signature-Timestamp` + the raw body, keyed with `WHOOP_CLIENT_SECRET`. If that secret is unset, the route returns 401 and does not compute an HMAC. A bad or missing signature is 401 and is never forwarded. The WHOOP Developer Dashboard webhook URL is `https://whoop-gray.vercel.app/whoop/webhook` on the v2 model.
+
+After a valid signature, `workout.updated` is POSTed to `ROUTINE_WEBHOOK_URL` before the handler responds. The body is only `{ "type", "id" }` with `Content-Type: application/json` and `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of those exact bytes>` using `ROUTINE_WEBHOOK_SECRET`. Downstream 2xx returns 200. A downstream error or the 5 second timeout returns 502 so WHOOP retries. If `ROUTINE_WEBHOOK_URL` or `ROUTINE_WEBHOOK_SECRET` is unset, the handler returns 503 and forwards nothing. Any other event type (for example `sleep.updated`) returns 200 and is not forwarded. Logs include type and id only. No event is stored.
 
 ---
 

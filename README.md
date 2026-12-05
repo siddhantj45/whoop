@@ -10,7 +10,7 @@ A Node.js/Express app that connects to the [WHOOP Developer API](https://develop
 - Auto-refreshes access tokens on expiry
 - Live dashboard showing today's recovery, sleep, HRV, resting HR, SpO₂, and workouts
 - REST endpoints to query individual WHOOP data streams
-- Webhook receiver with HMAC signature validation
+- Webhook receiver with HMAC signature validation, forwarding `workout.updated` to a signed private webhook
 
 ## Tech stack
 
@@ -46,9 +46,13 @@ WHOOP_CLIENT_SECRET=your_client_secret
 WHOOP_REDIRECT_URI=http://localhost:3333/whoop/callback
 DATABASE_URL=your_postgres_connection_string
 DASHBOARD_API_KEY=choose_a_long_random_key
+ROUTINE_WEBHOOK_URL=https://example.com/routine/webhook
+ROUTINE_WEBHOOK_SECRET=choose_a_long_random_secret
 ```
 
 `DASHBOARD_API_KEY` is the dashboard password. Protected routes fail closed with HTTP 503 if it is unset. Rotating it signs everyone out.
+
+`ROUTINE_WEBHOOK_URL` and `ROUTINE_WEBHOOK_SECRET` are the private downstream webhook and its HMAC key. If either is unset, `workout.updated` events return 503 and nothing is forwarded.
 
 ### 4. Run locally
 
@@ -99,7 +103,23 @@ curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.ap
 | `GET` | `/whoop/workouts` | Workout records |
 | `GET` | `/whoop/cycles` | Cycle strain data |
 | `GET` | `/whoop/body` | Body measurements |
-| `POST` | `/whoop/webhook` | WHOOP webhook receiver |
+| `POST` | `/whoop/webhook` | WHOOP webhook receiver (HMAC only) |
+
+### WHOOP webhook
+
+`POST /whoop/webhook` checks `X-WHOOP-Signature`, a base64 HMAC-SHA256 of `X-WHOOP-Signature-Timestamp` concatenated with the raw body, keyed with `WHOOP_CLIENT_SECRET`. In the WHOOP Developer Dashboard, register this URL on the v2 model: `https://whoop-gray.vercel.app/whoop/webhook`.
+
+A valid `workout.updated` event is forwarded to `ROUTINE_WEBHOOK_URL` before this route responds. The downstream JSON is only `{ "type", "id" }` (no `user_id`, `trace_id`, or scores) with `Content-Type: application/json` and `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of those exact bytes>` keyed with `ROUTINE_WEBHOOK_SECRET`. The forward times out after 5 seconds.
+
+| Result | Response |
+|--------|----------|
+| Downstream 2xx | 200 |
+| Downstream error or timeout | 502, so WHOOP retries |
+| `ROUTINE_WEBHOOK_URL` or `ROUTINE_WEBHOOK_SECRET` unset | 503, nothing forwarded |
+| Any other event type | 200, nothing forwarded |
+| Missing or invalid signature, or `WHOOP_CLIENT_SECRET` unset | 401, nothing forwarded |
+
+The workout `id` must be a string of 1–128 letters, digits, or hyphens. Anything else is rejected with 400 and is not forwarded.
 
 ### Workout objects
 
@@ -107,6 +127,7 @@ curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.ap
 
 | Field | Type | WHOOP source |
 |-------|------|----------------|
+| `id` | string | workout `id` (UUID). Matches `id` on a forwarded `workout.updated` webhook. |
 | `end` | ISO UTC string | `end` |
 | `durationMin` | number | `end` minus `start`, in minutes |
 | `timezoneOffset` | string | `timezone_offset` (`+hh:mm`, `-hh:mm`, or `Z`) |
@@ -115,6 +136,7 @@ curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.ap
 
 ```json
 {
+  "id": "ecfc6a15-4661-442f-a9a4-f160dd7afae8",
   "date": "2022-04-24T02:25:44.774Z",
   "sport": "running",
   "strain": 8.2463,
@@ -134,6 +156,6 @@ curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.ap
 
 1. Push to GitHub
 2. Import the repo in [Vercel](https://vercel.com)
-3. Add environment variables for both Production and Preview: `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, `WHOOP_REDIRECT_URI`, `DATABASE_URL`, and `DASHBOARD_API_KEY`. Do not commit the key.
+3. Add environment variables for both Production and Preview: `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, `WHOOP_REDIRECT_URI`, `DATABASE_URL`, `DASHBOARD_API_KEY`, `ROUTINE_WEBHOOK_URL`, and `ROUTINE_WEBHOOK_SECRET`. Do not commit the key or the webhook secret.
 4. Deploy, then update your WHOOP app's redirect URI to `https://<your-vercel-url>/whoop/callback`
 5. Open `https://<your-vercel-url>/login`, then visit `https://<your-vercel-url>/whoop/connect` to authorize

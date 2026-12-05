@@ -4,6 +4,9 @@ process.env.DASHBOARD_API_KEY = 'test-dashboard-key'
 process.env.WHOOP_CLIENT_ID = process.env.WHOOP_CLIENT_ID || 'test-client-id'
 process.env.WHOOP_CLIENT_SECRET = process.env.WHOOP_CLIENT_SECRET || 'test-client-secret'
 process.env.WHOOP_REDIRECT_URI = process.env.WHOOP_REDIRECT_URI || 'http://127.0.0.1:3333/whoop/callback'
+// Keep this file from posting workout events at a developer .env downstream.
+process.env.ROUTINE_WEBHOOK_URL = ''
+process.env.ROUTINE_WEBHOOK_SECRET = ''
 
 const { describe, it, before, after } = require('node:test')
 const assert = require('node:assert/strict')
@@ -317,7 +320,9 @@ describe('dashboard auth', () => {
       assert.equal(login.status, 503)
       assert.match(login.body, /DASHBOARD_API_KEY/)
 
-      const raw = JSON.stringify({ type: 'workout.updated', id: 'abc', user_id: 1, trace_id: 't' })
+      // sleep.updated is acknowledged and not forwarded, so a missing
+      // dashboard key still returns 200 with no ROUTINE_WEBHOOK_* config.
+      const raw = JSON.stringify({ type: 'sleep.updated', id: 'abc', user_id: 1, trace_id: 't' })
       const timestamp = String(Date.now())
       const signed = await postWebhook({
         raw,
