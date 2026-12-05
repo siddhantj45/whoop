@@ -370,7 +370,11 @@ function render(data) {
 }
 
 async function refresh() {
-  const res = await fetch('/new/data', { cache: 'no-store' })
+  const res = await fetch('/new/data', { cache: 'no-store', credentials: 'same-origin' })
+  if (res.status === 401) {
+    window.location.href = '/login'
+    return
+  }
   if (!res.ok) throw new Error(`Room data ${res.status}`)
   render(await res.json())
 }

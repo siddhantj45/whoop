@@ -2,6 +2,7 @@ const axios = require('axios')
 const crypto = require('crypto')
 const WhoopToken = require('../models/WhoopToken')
 const { whoopGet } = require('../utils/whoopClient')
+const { setOAuthStateCookie, clearOAuthStateCookie, oauthStateMatches } = require('../middleware/auth')
 
 const AUTH_URL = 'https://api.prod.whoop.com/oauth/oauth2/auth'
 const TOKEN_URL = 'https://api.prod.whoop.com/oauth/oauth2/token'
@@ -16,8 +17,9 @@ const SCOPES = [
   'read:body_measurement'
 ].join(' ')
 
-exports.connect = (req, res) => {
-  const state = crypto.randomBytes(4).toString('hex')
+function authorizationUrl(res) {
+  const state = crypto.randomBytes(32).toString('hex')
+  setOAuthStateCookie(res, state)
   const params = new URLSearchParams({
     client_id: process.env.WHOOP_CLIENT_ID,
     redirect_uri: process.env.WHOOP_REDIRECT_URI,
@@ -25,22 +27,25 @@ exports.connect = (req, res) => {
     scope: SCOPES,
     state
   })
-  res.redirect(`${AUTH_URL}?${params.toString()}`)
+  return `${AUTH_URL}?${params.toString()}`
+}
+
+exports.connect = (req, res) => {
+  res.redirect(authorizationUrl(res))
 }
 
 exports.authUrl = (req, res) => {
-  const state = crypto.randomBytes(4).toString('hex')
-  const params = new URLSearchParams({
-    client_id: process.env.WHOOP_CLIENT_ID,
-    redirect_uri: process.env.WHOOP_REDIRECT_URI,
-    response_type: 'code',
-    scope: SCOPES,
-    state
-  })
-  res.json({ url: `${AUTH_URL}?${params.toString()}` })
+  res.json({ url: authorizationUrl(res) })
 }
 
 exports.callback = async (req, res) => {
+  const queryState = typeof req.query.state === 'string' ? req.query.state : ''
+  const stateOk = oauthStateMatches(req, queryState)
+  clearOAuthStateCookie(res)
+  if (!stateOk) {
+    return res.status(400).json({ success: false, error: 'Invalid OAuth state' })
+  }
+
   const { code, error, error_description } = req.query
   if (error || !code) {
     return res.status(400).json({
