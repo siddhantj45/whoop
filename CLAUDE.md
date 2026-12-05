@@ -7,13 +7,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm run dev    # start with nodemon (auto-reload)
 npm start      # start without auto-reload
+npm test       # node --test
 ```
 
-No test runner or linter is configured.
+No linter is configured. Tests use the Node.js test runner (`npm test`).
 
 ## Environment variables
 
-Required in `.env`:
+Set in `.env` (placeholders only; never commit real values):
 
 | Variable | Purpose |
 |---|---|
@@ -21,6 +22,8 @@ Required in `.env`:
 | `WHOOP_CLIENT_SECRET` | WHOOP OAuth client secret (also used to validate webhook HMAC signatures) |
 | `WHOOP_REDIRECT_URI` | Must match the redirect URI registered in the WHOOP developer portal |
 | `DATABASE_URL` | Neon Postgres connection string |
+| `ROUTINE_WEBHOOK_URL` | Private URL that receives forwarded `workout.updated` events. If unset, those events return 503 and nothing is forwarded. |
+| `ROUTINE_WEBHOOK_SECRET` | HMAC key for the downstream `X-Hub-Signature-256` header. If unset, `workout.updated` events return 503 and nothing is forwarded. |
 
 ## Architecture
 
@@ -48,7 +51,9 @@ All WHOOP API calls go through `utils/whoopClient.js → whoopGet()`, which call
 
 ### Webhook
 
-`controllers/webhook.js` validates `x-whoop-signature` (HMAC-SHA256 over `timestamp + rawBody` using `WHOOP_CLIENT_SECRET`). Raw body accumulation happens in a middleware in `server.js` before `express.json()`.
+`controllers/webhook.js` validates `x-whoop-signature` (base64 HMAC-SHA256 over `x-whoop-signature-timestamp` + raw body, using `WHOOP_CLIENT_SECRET`). If that secret is unset, the route rejects the request and does not compute an HMAC. Raw body accumulation happens in a middleware in `server.js` before `express.json()`. The route stays HMAC-only (no dashboard key).
+
+The WHOOP Developer Dashboard webhook URL is `https://whoop-gray.vercel.app/whoop/webhook` on the v2 model (`{ user_id, id, type, trace_id }`). After a valid signature, only `workout.updated` is forwarded to `ROUTINE_WEBHOOK_URL`. The downstream body is exactly `{ "type", "id" }`, signed `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of those bytes>` with `ROUTINE_WEBHOOK_SECRET`. The handler awaits that POST (5s timeout) before responding: 200 on downstream 2xx, 502 on failure or timeout so WHOOP retries, 503 if the downstream URL or secret is unset. Other event types return 200 and are not forwarded. Logs include only type and id.
 
 ### Deployment
 
