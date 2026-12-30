@@ -92,7 +92,7 @@ curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.ap
 | `GET` | `/whoop/connect` | Redirects to WHOOP OAuth authorization |
 | `GET` | `/whoop/callback` | OAuth callback — exchanges code for tokens |
 | `GET` | `/whoop/status` | Returns connection status and token expiry |
-| `GET` | `/whoop/dashboard/data` | All today's data in one response. Optional `since` is an ISO UTC lower bound (defaults to 24 hours ago). |
+| `GET` | `/whoop/dashboard/data` | Combined dashboard payload. Optional `since` is an ISO UTC lower bound. Workouts default to 24 hours ago. Sleep, recovery, and cycle default to 36 hours ago, and a recent `since` still looks back 36 hours so last night is included. A historical `since` returns every matching record, paging through WHOOP as needed. |
 | `GET` | `/whoop/profile` | Basic profile (name only, no email) |
 | `GET` | `/whoop/recovery` | Recovery scores |
 | `GET` | `/whoop/sleep` | Sleep records |
@@ -100,6 +100,19 @@ curl -H "Authorization: Bearer $DASHBOARD_API_KEY" "https://whoop-gray.vercel.ap
 | `GET` | `/whoop/cycles` | Cycle strain data |
 | `GET` | `/whoop/body` | Body measurements |
 | `POST` | `/whoop/webhook` | WHOOP webhook receiver |
+
+### Sleep, recovery, and cycle history
+
+`sleeps`, `recoveries`, and `cycles` honor `since` the same way `workouts` does, newest-first. Existing fields are unchanged. Each sleep also includes:
+
+| Field | Type | WHOOP source |
+|-------|------|----------------|
+| `end` | ISO UTC string | `end` |
+| `id` | string | sleep `id` |
+| `nap` | boolean | `nap` |
+| `scoreState` | string | `score_state` (`SCORED`, `PENDING_SCORE`, or `UNSCORABLE`) |
+
+Each recovery also includes `id`, the related sleep id (`sleep_id`). Naps are included so calendar consumers can tell them apart with `nap`.
 
 ### Workout objects
 

@@ -267,7 +267,7 @@
     }
 
     if (d.sleeps && d.sleeps.length > 0) {
-      const s = d.sleeps[0]
+      const s = d.sleeps.find(sleep => !sleep.nap) || d.sleeps[0]
       const totalH = parseFloat(s.durationHours)
       const h = Math.floor(totalH)
       const m = Math.round((totalH - h) * 60)
