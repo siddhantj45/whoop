@@ -44,7 +44,7 @@ All WHOOP API calls go through `utils/whoopClient.js → whoopGet()`, which call
 
 ### Dashboard data (`/whoop/dashboard/data`)
 
-`controllers/dashboard.js` fetches all of today's data live on every request (no caching). It uses a local `fetchAll` paginator that follows `next_token` cursors. All six WHOOP endpoints are fetched in parallel via `Promise.all`. The UI at `public/index.html` polls this endpoint every 5 minutes.
+`controllers/dashboard.js` fetches live WHOOP data on every request (no caching). Optional `since` is applied to workouts, sleeps, recoveries, and cycles. Sleep, recovery, and cycle keep a 36-hour floor so a local-midnight `since` still includes last night. It uses a local `fetchAll` paginator that follows `next_token` cursors. All six WHOOP endpoints are fetched in parallel via `Promise.all`. The UI at `views/index.html` polls this endpoint every 5 minutes.
 
 ### Webhook
 

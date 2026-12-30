@@ -48,13 +48,31 @@ async function getValidToken() {
   return refreshPromise
 }
 
+function retryDelayMs(err, attempt) {
+  const headers = err.response?.headers || {}
+  const retryAfter = Number(headers['retry-after'] || headers['x-ratelimit-reset'])
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    return Math.min(retryAfter, 5) * 1000
+  }
+  return Math.min(250 * (2 ** attempt), 2000)
+}
+
 async function whoopGet(path, params = {}) {
   const accessToken = await getValidToken()
-  const { data } = await axios.get(`${WHOOP_BASE}${path}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    params
-  })
-  return data
+  let attempt = 0
+  while (true) {
+    try {
+      const { data } = await axios.get(`${WHOOP_BASE}${path}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params
+      })
+      return data
+    } catch (err) {
+      if (err.response?.status !== 429 || attempt >= 3) throw err
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs(err, attempt)))
+      attempt += 1
+    }
+  }
 }
 
 module.exports = { whoopGet }
