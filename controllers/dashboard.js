@@ -77,6 +77,7 @@ function zoneMinutes(score, scoreState) {
 
 function mapWorkout(w) {
   return {
+    id: w.id,
     date: w.start,
     sport: w.sport_name,
     strain: w.score?.strain,

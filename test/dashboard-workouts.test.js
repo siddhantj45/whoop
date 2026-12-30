@@ -39,7 +39,7 @@ const scoredWorkout = {
 }
 
 const workoutKeys = [
-  'date', 'sport', 'strain', 'avgHr', 'maxHr', 'kj', 'distanceM',
+  'id', 'date', 'sport', 'strain', 'avgHr', 'maxHr', 'kj', 'distanceM',
   'end', 'durationMin', 'timezoneOffset', 'scoreState', 'zoneMinutes'
 ]
 
@@ -48,6 +48,7 @@ describe('dashboard workouts', () => {
     const mapped = mapWorkout(scoredWorkout)
 
     assert.deepEqual(Object.keys(mapped), workoutKeys)
+    assert.equal(mapped.id, scoredWorkout.id)
     assert.equal(mapped.date, '2022-04-24T02:25:44.774Z')
     assert.equal(mapped.sport, 'running')
     assert.equal(mapped.strain, 8.2463)
